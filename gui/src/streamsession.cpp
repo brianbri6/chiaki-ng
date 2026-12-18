@@ -3,6 +3,9 @@
 #include <streamsession.h>
 #include <settings.h>
 #include <controllermanager.h>
+#ifdef Q_OS_WIN
+#include "msiclawrgb.h"
+#endif
 
 #include <chiaki/base64.h>
 #include <chiaki/streamconnection.h>
@@ -713,6 +716,9 @@ StreamSession::StreamSession(const StreamSessionConnectInfo &connect_info, QObje
 
 StreamSession::~StreamSession()
 {
+#ifdef Q_OS_WIN
+	msi_claw_rgb.reset();
+#endif
 	mic_active.storeRelaxed(false);
 	StopAudioOutDrainThread();
 	if(audio_out)
@@ -2442,6 +2448,15 @@ void StreamSession::Event(ChiakiEvent *event)
 			QMetaObject::invokeMethod(this, [this, led_state]() {
 				for(auto controller : controllers)
 					controller->ChangeLEDColor(led_state);
+#ifdef Q_OS_WIN
+				// Experimental: opt in only on MSI Claw with a compatible HID profile.
+				if(qEnvironmentVariableIntValue("CHIAKI_MSI_CLAW_RGB") == 1)
+				{
+					if(!msi_claw_rgb)
+						msi_claw_rgb = std::make_unique<MsiClawRgb>(GetChiakiLog());
+					msi_claw_rgb->SetColor(led_state);
+				}
+#endif
 			});
 			break;
 		}

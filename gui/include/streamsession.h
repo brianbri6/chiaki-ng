@@ -42,6 +42,10 @@
 #include <QThread>
 #include <QWaitCondition>
 #include <QAtomicInteger>
+#ifdef Q_OS_WIN
+#include <memory>
+class MsiClawRgb;
+#endif
 #if CHIAKI_GUI_ENABLE_SPEEX
 #include <QQueue>
 #include <speex/speex_echo.h>
@@ -191,6 +195,9 @@ class StreamSession : public QObject
 		int ps5_rumble_intensity;
 		int ps5_trigger_intensity;
 		uint8_t led_color[3];
+#ifdef Q_OS_WIN
+		std::unique_ptr<MsiClawRgb> msi_claw_rgb;
+#endif
 		uint8_t player_index;
 		QHash<int, Controller *> controllers;
 #if CHIAKI_GUI_ENABLE_SETSU
