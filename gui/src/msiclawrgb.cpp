@@ -22,7 +22,9 @@ using Color = std::array<uint8_t, 3>;
 // first 32 bytes is the same at both offsets; Valid() rejects anything else.
 constexpr unsigned ProfileOffsetNew = 0x024a;
 constexpr unsigned ProfileOffsetOld = 0x01fa;
-constexpr unsigned ProfilePage = 0;
+// Profile slot: ClawConfigurator used 0 (Claw 8 EX), Linux hid-msi uses 1.
+// Probe in this order and use the first slot holding a valid lighting block.
+constexpr uint8_t ProfilePages[] = {0, 1, 2};
 constexpr unsigned Vendor = 0x0db0;
 
 // Vendor config interfaces per controller mode (the Claw changes PID by mode).
@@ -97,22 +99,22 @@ HidHandle Open(ChiakiLog *log, unsigned &offset)
 	return result;
 }
 
-Report MakeReport(uint8_t opcode, unsigned offset)
+Report MakeReport(uint8_t opcode, uint8_t page, unsigned offset)
 {
 	Report report{};
 	report[0] = 0x0f;
 	report[3] = 0x3c;
 	report[4] = opcode;
-	report[5] = ProfilePage;
+	report[5] = page;
 	report[6] = offset >> 8;
 	report[7] = offset & 0xff;
 	report[8] = Lighting{}.size();
 	return report;
 }
 
-bool Read(SDL_hid_device *dev, unsigned offset, Lighting &lighting)
+bool Read(SDL_hid_device *dev, uint8_t page, unsigned offset, Lighting &lighting)
 {
-	const auto request = MakeReport(0x04, offset);
+	const auto request = MakeReport(0x04, page, offset);
 	if(SDL_hid_write(dev, request.data(), request.size()) != int(request.size()))
 		return false;
 	const auto deadline = steady_clock::now() + ReadTimeout;
@@ -132,10 +134,10 @@ bool Read(SDL_hid_device *dev, unsigned offset, Lighting &lighting)
 	return false;
 }
 
-bool Write(SDL_hid_device *dev, unsigned offset, const Lighting &lighting)
+bool Write(SDL_hid_device *dev, uint8_t page, unsigned offset, const Lighting &lighting)
 {
 	// 0x21 writes RAM only. Never send the flash/ROM commit opcode 0x22.
-	auto report = MakeReport(0x21, offset);
+	auto report = MakeReport(0x21, page, offset);
 	std::copy(lighting.begin(), lighting.end(), report.begin() + 9);
 	return SDL_hid_write(dev, report.data(), report.size()) == int(report.size());
 }
@@ -198,12 +200,33 @@ void MsiClawRgb::Run()
 		return;
 	}
 	Lighting original{};
-	if(!Read(dev.get(), offset, original) || !Valid(original))
+	uint8_t page = 0;
+	bool found = false;
+	for(uint8_t candidate : ProfilePages)
 	{
-		CHIAKI_LOGW(log, "MSI Claw RGB: unknown RAM lighting profile at 0x%04x (%02x %02x %02x %02x %02x); no writes made",
-			offset, original[0], original[1], original[2], original[3], original[4]);
+		Lighting probe{};
+		if(!Read(dev.get(), candidate, offset, probe))
+		{
+			CHIAKI_LOGW(log, "MSI Claw RGB: no read reply for slot %u at 0x%04x", unsigned(candidate), offset);
+			continue;
+		}
+		CHIAKI_LOGI(log, "MSI Claw RGB: slot %u at 0x%04x: %02x %02x %02x %02x %02x | %02x %02x %02x",
+			unsigned(candidate), offset, probe[0], probe[1], probe[2], probe[3], probe[4],
+			probe[5], probe[6], probe[7]);
+		if(Valid(probe))
+		{
+			original = probe;
+			page = candidate;
+			found = true;
+			break;
+		}
+	}
+	if(!found)
+	{
+		CHIAKI_LOGW(log, "MSI Claw RGB: no profile slot held a known lighting layout; no writes made");
 		return;
 	}
+	CHIAKI_LOGI(log, "MSI Claw RGB: using profile slot %u", unsigned(page));
 	Lighting expected = original;
 	bool modified = false;
 	auto next_update = steady_clock::now();
@@ -224,19 +247,19 @@ void MsiClawRgb::Run()
 			continue;
 		// Do not fight MSI Center M or overwrite a profile changed externally.
 		Lighting current{};
-		if(!Read(dev.get(), offset, current) || current != expected)
+		if(!Read(dev.get(), page, offset, current) || current != expected)
 		{
 			CHIAKI_LOGW(log, "MSI Claw RGB: profile changed or unreadable; stopping mirror");
 			break;
 		}
-		if(!Write(dev.get(), offset, desired))
+		if(!Write(dev.get(), page, offset, desired))
 		{
 			CHIAKI_LOGW(log, "MSI Claw RGB: failed to send RAM lighting report");
 			break;
 		}
 		expected = desired;
 		modified = true;
-		if(!Read(dev.get(), offset, current) || current != desired)
+		if(!Read(dev.get(), page, offset, current) || current != desired)
 		{
 			CHIAKI_LOGW(log, "MSI Claw RGB: lighting write did not verify");
 			break;
@@ -247,9 +270,9 @@ void MsiClawRgb::Run()
 	{
 		Lighting current{};
 		// Only restore if the firmware is still displaying our last written profile.
-		if(Read(dev.get(), offset, current) && current == expected && current != original)
+		if(Read(dev.get(), page, offset, current) && current == expected && current != original)
 		{
-			if(!Write(dev.get(), offset, original) || !Read(dev.get(), offset, current) || current != original)
+			if(!Write(dev.get(), page, offset, original) || !Read(dev.get(), page, offset, current) || current != original)
 				CHIAKI_LOGW(log, "MSI Claw RGB: original lighting restore failed");
 			else
 				CHIAKI_LOGI(log, "MSI Claw RGB: original lighting restored");
