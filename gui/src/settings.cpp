@@ -987,6 +987,15 @@ void Settings::SetKeyboardEnabled(bool enabled)
 	settings.setValue("settings/keyboard_enabled", enabled);
 }
 
+bool Settings::GetMsiClawRgbEnabled() const
+{
+	return settings.value("settings/msi_claw_rgb_enabled", false).toBool();
+}
+void Settings::SetMsiClawRgbEnabled(bool enabled)
+{
+	settings.setValue("settings/msi_claw_rgb_enabled", enabled);
+}
+
 bool Settings::GetMouseTouchEnabled() const
 {
 	return settings.value("settings/mouse_touch_enabled", true).toBool();

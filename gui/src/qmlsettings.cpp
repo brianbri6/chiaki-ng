@@ -798,6 +798,17 @@ void QmlSettings::setPsnAccountId(const QString &account_id)
     emit psnAccountIdChanged();
 }
 
+bool QmlSettings::msiClawRgbEnabled() const
+{
+    return settings->GetMsiClawRgbEnabled();
+}
+
+void QmlSettings::setMsiClawRgbEnabled(bool enabled)
+{
+    settings->SetMsiClawRgbEnabled(enabled);
+    emit msiClawRgbEnabledChanged();
+}
+
 bool QmlSettings::mouseTouchEnabled() const
 {
     return settings->GetMouseTouchEnabled();
@@ -1946,6 +1957,7 @@ void QmlSettings::refreshAllKeys()
     emit psnRefreshTokenChanged();
     emit psnAuthTokenExpiryChanged();
     emit psnAccountIdChanged();
+    emit msiClawRgbEnabledChanged();
     emit mouseTouchEnabledChanged();
     emit keyboardEnabledChanged();
     emit dpadTouchEnabledChanged();

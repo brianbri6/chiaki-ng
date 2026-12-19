@@ -306,6 +306,7 @@ StreamSessionConnectInfo::StreamSessionConnectInfo(
 	const bool keyboard_controller_enabled_setting = settings->GetKeyboardEnabled();
 	this->keyboard_controller_enabled = keyboard_controller_enabled_setting;
 	this->mouse_touch_enabled = settings->GetMouseTouchEnabled();
+	this->msi_claw_rgb_enabled = settings->GetMsiClawRgbEnabled();
 	this->enable_keyboard = false;
 	this->enable_dualsense = true;
 	this->enable_idr_on_fec_failure = settings->GetIDROnFECFailureEnabled();
@@ -465,6 +466,7 @@ StreamSession::StreamSession(const StreamSessionConnectInfo &connect_info, QObje
 #endif
 	audio_buffer_size = connect_info.audio_buffer_size;
 	mouse_touch_enabled = connect_info.mouse_touch_enabled;
+	msi_claw_rgb_enabled = connect_info.msi_claw_rgb_enabled;
 	keyboard_controller_enabled = connect_info.keyboard_controller_enabled;
 	host = connect_info.host;
 	QByteArray host_str = connect_info.host.toUtf8();
@@ -2450,7 +2452,7 @@ void StreamSession::Event(ChiakiEvent *event)
 					controller->ChangeLEDColor(led_state);
 #ifdef Q_OS_WIN
 				// Experimental: opt in only on MSI Claw with a compatible HID profile.
-				if(qEnvironmentVariableIntValue("CHIAKI_MSI_CLAW_RGB") == 1)
+				if(msi_claw_rgb_enabled)
 				{
 					if(!msi_claw_rgb)
 						msi_claw_rgb = std::make_unique<MsiClawRgb>(GetChiakiLog());

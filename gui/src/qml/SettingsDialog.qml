@@ -2767,7 +2767,7 @@ DialogView {
                                     else
                                         dpadTouch;
                                 }
-                                KeyNavigation.down: rumbleHaptics
+                                KeyNavigation.down: clawRgb.visible ? clawRgb : rumbleHaptics
                                 KeyNavigation.left: posButtons
                                 KeyNavigation.right: posButtons
                             }
@@ -2775,6 +2775,25 @@ DialogView {
                             Label {
                                 Layout.alignment: Qt.AlignRight
                                 text: qsTr("(Unchecked)")
+                            }
+                        }
+                        RowLayout {
+                            visible: Qt.platform.os === "windows"
+                            spacing: 10
+                            Layout.alignment: Qt.AlignHCenter
+                            Label {
+                                text: qsTr("MSI Claw RGB:")
+                            }
+                            C.CheckBox {
+                                id: clawRgb
+                                text: qsTr("Sync with DualSense light bar (experimental)")
+                                checked: Chiaki.settings.msiClawRgbEnabled
+                                onToggled: Chiaki.settings.msiClawRgbEnabled = checked
+                                KeyNavigation.priority: KeyNavigation.BeforeItem
+                                KeyNavigation.up: posButtons
+                                KeyNavigation.down: rumbleHaptics
+                                KeyNavigation.left: clawRgb
+                                KeyNavigation.right: clawRgb
                             }
                         }
                         RowLayout {

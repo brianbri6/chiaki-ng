@@ -6,13 +6,9 @@ The existing SDL controller light-bar handling remains unchanged.
 
 ## Opt in for hardware testing
 
-Close Chiaki first. From PowerShell in the directory containing the newly built
-executable:
-
-```powershell
-$env:CHIAKI_MSI_CLAW_RGB = "1"
-.\chiaki.exe
-```
+In Windows, open Settings > Controllers and check **MSI Claw RGB — Sync
+with DualSense light bar (experimental)**. This setting is off by default
+and saved per profile. Changes apply to the next streaming session.
 
 Launch a PS5 stream and use a game that changes its DualSense light-bar color.
 Check the session log for "MSI Claw RGB". The first LED event starts the worker.
@@ -20,8 +16,7 @@ No external DualSense controller is required. If MSI Center M overrides the
 lighting, select a static effect in that application before streaming; the
 mirror stops rather than overwriting an unexpected profile change.
 
-The experimental feature is disabled unless the environment variable equals 1.
-To disable, close Chiaki and run `Remove-Item Env:CHIAKI_MSI_CLAW_RGB`.
+To disable, clear the checkbox before starting the next stream.
 
 ## Implementation and limitations
 
