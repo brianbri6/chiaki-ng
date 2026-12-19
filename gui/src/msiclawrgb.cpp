@@ -15,68 +15,81 @@ using Color = std::array<uint8_t, 3>;
 
 // Windows RAM profile layout (not the persistent profile used by Linux):
 // https://github.com/Stev3FrencH/ClawConfigurator/blob/main/docs/hardware-notes.md
-// Firmware layout threshold independently documented in Linux hid-msi.c.
-// Only the newer layout is enabled in this experimental implementation.
-constexpr unsigned ProfileOffset = 0x024a;
+// Lighting offset depends on firmware, same thresholds as Linux hid-msi.c:
+// 0x024A on newer firmware, 0x01FA on older firmware. The byte layout of the
+// first 32 bytes is the same at both offsets; Valid() rejects anything else.
+constexpr unsigned ProfileOffsetNew = 0x024a;
+constexpr unsigned ProfileOffsetOld = 0x01fa;
 constexpr unsigned ProfilePage = 0;
 constexpr unsigned Vendor = 0x0db0;
-constexpr unsigned Product = 0x1901;
-constexpr unsigned UsagePage = 0xffa0;
-constexpr unsigned Usage = 1;
+
+// Vendor config interfaces per controller mode (the Claw changes PID by mode).
+struct Interface { unsigned product, usage_page, usage; const char *mode; };
+constexpr Interface Interfaces[] = {
+	{0x1901, 0xffa0, 0x0001, "XInput"},
+	{0x1902, 0xfff0, 0x0040, "DirectInput"},
+};
 constexpr auto ReadTimeout = milliseconds(500);
 constexpr auto ColorInterval = milliseconds(100);
 
-bool HasNewLayout(unsigned version)
+unsigned LightingOffset(unsigned version)
 {
 	const unsigned major = version >> 8;
 	const unsigned minor = version & 0xff;
-	return (major == 1 && minor >= 0x66)
+	const bool is_new = (major == 1 && minor >= 0x66)
 		|| (major == 2 && minor >= 0x17)
-		|| major == 3;
+		|| major >= 3;
+	return is_new ? ProfileOffsetNew : ProfileOffsetOld;
 }
 
 using HidHandle = std::unique_ptr<SDL_hid_device, decltype(&SDL_hid_close)>;
 
-HidHandle Open(ChiakiLog *log)
+HidHandle Open(ChiakiLog *log, unsigned &offset)
 {
-	auto *devices = SDL_hid_enumerate(Vendor, Product);
+	auto *devices = SDL_hid_enumerate(Vendor, 0);
 	HidHandle result(nullptr, SDL_hid_close);
 	for(auto *dev = devices; dev; dev = dev->next)
+		CHIAKI_LOGI(log, "MSI Claw RGB: found HID %04x:%04x fw 0x%04x usage %04x:%04x",
+			unsigned(dev->vendor_id), unsigned(dev->product_id), unsigned(dev->release_number),
+			unsigned(dev->usage_page), unsigned(dev->usage));
+	for(const auto &want : Interfaces)
 	{
-		if(dev->usage_page != UsagePage || dev->usage != Usage || !dev->path)
-			continue;
-		if(!HasNewLayout(dev->release_number))
+		for(auto *dev = devices; dev && !result; dev = dev->next)
 		{
-			CHIAKI_LOGW(log, "MSI Claw RGB: unverified HID firmware 0x%04x, skipping", unsigned(dev->release_number));
-			continue;
+			if(dev->product_id != want.product || dev->usage_page != want.usage_page
+				|| dev->usage != want.usage || !dev->path)
+				continue;
+			result.reset(SDL_hid_open_path(dev->path, 0));
+			if(result)
+			{
+				offset = LightingOffset(dev->release_number);
+				CHIAKI_LOGI(log, "MSI Claw RGB: opened %s config HID, firmware 0x%04x, lighting at 0x%04x",
+					want.mode, unsigned(dev->release_number), offset);
+			}
 		}
-		result.reset(SDL_hid_open_path(dev->path, 0));
 		if(result)
-		{
-			CHIAKI_LOGI(log, "MSI Claw RGB: opened vendor HID firmware 0x%04x", unsigned(dev->release_number));
 			break;
-		}
 	}
 	SDL_hid_free_enumeration(devices);
 	return result;
 }
 
-Report MakeReport(uint8_t opcode)
+Report MakeReport(uint8_t opcode, unsigned offset)
 {
 	Report report{};
 	report[0] = 0x0f;
 	report[3] = 0x3c;
 	report[4] = opcode;
 	report[5] = ProfilePage;
-	report[6] = ProfileOffset >> 8;
-	report[7] = ProfileOffset & 0xff;
+	report[6] = offset >> 8;
+	report[7] = offset & 0xff;
 	report[8] = Lighting{}.size();
 	return report;
 }
 
-bool Read(SDL_hid_device *dev, Lighting &lighting)
+bool Read(SDL_hid_device *dev, unsigned offset, Lighting &lighting)
 {
-	const auto request = MakeReport(0x04);
+	const auto request = MakeReport(0x04, offset);
 	if(SDL_hid_write(dev, request.data(), request.size()) != int(request.size()))
 		return false;
 	const auto deadline = steady_clock::now() + ReadTimeout;
@@ -86,7 +99,7 @@ bool Read(SDL_hid_device *dev, Lighting &lighting)
 		const int count = SDL_hid_read_timeout(dev, reply.data(), reply.size(), 50);
 		if(count < 0)
 			return false;
-		if(count < int(9 + lighting.size()) || reply[0] != 0x10 || reply[4] != 0x05
+		if(count < int(9 + lighting.size()) || reply[0] != 0x10 || reply[3] != 0x3c || reply[4] != 0x05
 			|| reply[5] != request[5] || reply[6] != request[6]
 			|| reply[7] != request[7] || reply[8] != request[8])
 			continue;
@@ -96,10 +109,10 @@ bool Read(SDL_hid_device *dev, Lighting &lighting)
 	return false;
 }
 
-bool Write(SDL_hid_device *dev, const Lighting &lighting)
+bool Write(SDL_hid_device *dev, unsigned offset, const Lighting &lighting)
 {
 	// 0x21 writes RAM only. Never send the flash/ROM commit opcode 0x22.
-	auto report = MakeReport(0x21);
+	auto report = MakeReport(0x21, offset);
 	std::copy(lighting.begin(), lighting.end(), report.begin() + 9);
 	return SDL_hid_write(dev, report.data(), report.size()) == int(report.size());
 }
@@ -117,7 +130,10 @@ Lighting Solid(const Lighting &original, const Color &color)
 	auto lighting = original;
 	lighting[0] = 0; // animation 0
 	lighting[1] = 1; // static, single frame
-	// Keep factory speed and brightness (honor the user's LED brightness).
+	// Keep the user's speed and brightness, but a profile with the LEDs at 0%
+	// brightness would show nothing, so light it at full brightness instead.
+	if(lighting[4] == 0)
+		lighting[4] = 100;
 	for(size_t zone = 0; zone < 9; ++zone)
 		std::copy(color.begin(), color.end(), lighting.begin() + 5 + zone * 3);
 	return lighting;
@@ -151,16 +167,18 @@ void MsiClawRgb::SetColor(const uint8_t rgb[3])
 
 void MsiClawRgb::Run()
 {
-	auto dev = Open(log);
+	unsigned offset = ProfileOffsetNew;
+	auto dev = Open(log, offset);
 	if(!dev)
 	{
 		CHIAKI_LOGW(log, "MSI Claw RGB: compatible vendor HID not found");
 		return;
 	}
 	Lighting original{};
-	if(!Read(dev.get(), original) || !Valid(original))
+	if(!Read(dev.get(), offset, original) || !Valid(original))
 	{
-		CHIAKI_LOGW(log, "MSI Claw RGB: unknown RAM lighting profile; no writes made");
+		CHIAKI_LOGW(log, "MSI Claw RGB: unknown RAM lighting profile at 0x%04x (%02x %02x %02x %02x %02x); no writes made",
+			offset, original[0], original[1], original[2], original[3], original[4]);
 		return;
 	}
 	Lighting expected = original;
@@ -183,19 +201,19 @@ void MsiClawRgb::Run()
 			continue;
 		// Do not fight MSI Center M or overwrite a profile changed externally.
 		Lighting current{};
-		if(!Read(dev.get(), current) || current != expected)
+		if(!Read(dev.get(), offset, current) || current != expected)
 		{
 			CHIAKI_LOGW(log, "MSI Claw RGB: profile changed or unreadable; stopping mirror");
 			break;
 		}
-		if(!Write(dev.get(), desired))
+		if(!Write(dev.get(), offset, desired))
 		{
 			CHIAKI_LOGW(log, "MSI Claw RGB: failed to send RAM lighting report");
 			break;
 		}
 		expected = desired;
 		modified = true;
-		if(!Read(dev.get(), current) || current != desired)
+		if(!Read(dev.get(), offset, current) || current != desired)
 		{
 			CHIAKI_LOGW(log, "MSI Claw RGB: lighting write did not verify");
 			break;
@@ -206,9 +224,9 @@ void MsiClawRgb::Run()
 	{
 		Lighting current{};
 		// Only restore if the firmware is still displaying our last written profile.
-		if(Read(dev.get(), current) && current == expected && current != original)
+		if(Read(dev.get(), offset, current) && current == expected && current != original)
 		{
-			if(!Write(dev.get(), original) || !Read(dev.get(), current) || current != original)
+			if(!Write(dev.get(), offset, original) || !Read(dev.get(), offset, current) || current != original)
 				CHIAKI_LOGW(log, "MSI Claw RGB: original lighting restore failed");
 			else
 				CHIAKI_LOGI(log, "MSI Claw RGB: original lighting restored");

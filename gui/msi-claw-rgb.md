@@ -20,13 +20,16 @@ To disable, clear the checkbox before starting the next stream.
 
 ## Implementation and limitations
 
-- The Windows command collection is filtered by VID 0x0DB0, PID 0x1901,
-  usage page 0xFFA0, usage 1. Only known newer firmware layout families are
-  accepted (USB device release 1.66+, 2.17+, or 3.x).
-- Reads and validates the 32-byte RAM lighting slice beginning at 0x024A.
+- The Windows config interface is found by VID 0x0DB0 and controller mode:
+  XInput PID 0x1901 (usage 0xFFA0/0x0001) or DirectInput PID 0x1902
+  (usage 0xFFF0/0x0040). Every MSI HID interface found is listed in the log.
+- The lighting offset follows the Linux hid-msi firmware thresholds: 0x024A for
+  release 1.66+, 2.17+ or 3.x and later, otherwise 0x01FA.
+- Reads and validates the 32-byte RAM lighting slice at that offset.
   The read acknowledgement must match the requested page, offset and size.
   The original slice is saved; only the active animation index, frame count and
-  first RGB frame are changed, preserving the slot's speed and brightness.
+  first RGB frame are changed, preserving the slot's speed and brightness
+  (a brightness of 0 is raised to 100, otherwise nothing would show).
 - Writes use opcode 0x21 only, never the persistent flash/ROM command 0x22.
   Each changed color is confirmed by a readback. Updates are coalesced and
   capped at ten per second, off the stream/UI thread.
@@ -36,7 +39,7 @@ To disable, clear the checkbox before starting the next stream.
 - This is a hardware-test branch, not verified on a Claw 7 AI+ A2VM yet.
   The Windows protocol was documented on a different Intel Claw model.
   An unsupported firmware, different PID or incompatible RAM response
-  is a no-write/no-op case. The old 0x01FA layout is intentionally unsupported.
+  is a no-write/no-op case.
   If the MCU needs a persistent commit for visible changes, this code will
   not perform that commit. MSI Center M may compete for the shared channel.
 
