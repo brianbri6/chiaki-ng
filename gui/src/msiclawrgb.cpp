@@ -2,6 +2,8 @@
 
 #include "msiclawrgb.h"
 #include <SDL_hidapi.h>
+#include <SDL_hints.h>
+#include <string>
 #include <algorithm>
 #include <chrono>
 #include <memory>
@@ -44,9 +46,30 @@ unsigned LightingOffset(unsigned version)
 
 using HidHandle = std::unique_ptr<SDL_hid_device, decltype(&SDL_hid_close)>;
 
+// SDL3 (used through sdl2-compat) only enumerates game controllers by default,
+// which hides the Claw's vendor-defined config interface. Lift that filter for
+// this one enumeration only, then put the previous value back.
+constexpr const char *OnlyControllersHint = "SDL_HIDAPI_ENUMERATE_ONLY_CONTROLLERS";
+
+SDL_hid_device_info *EnumerateAll(unsigned short vendor)
+{
+	const char *old_value = SDL_GetHint(OnlyControllersHint);
+	const bool had_value = old_value != nullptr;
+	const std::string saved = had_value ? old_value : "";
+	SDL_SetHint(OnlyControllersHint, "0");
+	auto *devices = SDL_hid_enumerate(vendor, 0);
+	if(had_value)
+		SDL_SetHint(OnlyControllersHint, saved.c_str());
+	else
+		SDL_ResetHint(OnlyControllersHint);
+	return devices;
+}
+
 HidHandle Open(ChiakiLog *log, unsigned &offset)
 {
-	auto *devices = SDL_hid_enumerate(Vendor, 0);
+	auto *devices = EnumerateAll(Vendor);
+	if(!devices)
+		CHIAKI_LOGW(log, "MSI Claw RGB: no HID interfaces with vendor 0x%04x were listed", Vendor);
 	HidHandle result(nullptr, SDL_hid_close);
 	for(auto *dev = devices; dev; dev = dev->next)
 		CHIAKI_LOGI(log, "MSI Claw RGB: found HID %04x:%04x fw 0x%04x usage %04x:%04x",
