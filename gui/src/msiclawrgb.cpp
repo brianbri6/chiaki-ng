@@ -150,22 +150,52 @@ bool Valid(const Lighting &lighting)
 		&& lighting[2] == 9 && lighting[3] <= 20 && lighting[4] <= 100;
 }
 
-Lighting Solid(const Lighting &original, const Color &color)
+// Zones: 0-3 left stick ring, 4-7 right stick ring, 8 ABXY cluster.
+constexpr size_t StickZones = 8;
+constexpr size_t ButtonZone = 8;
+
+Color ZoneColor(const Lighting &lighting, size_t zone)
+{
+	const size_t at = 5 + zone * 3;
+	return {lighting[at], lighting[at + 1], lighting[at + 2]};
+}
+
+void PutZone(Lighting &lighting, size_t zone, const Color &color, unsigned percent)
+{
+	for(size_t k = 0; k < 3; ++k)
+		lighting[5 + zone * 3 + k] = uint8_t(unsigned(color[k]) * percent / 100);
+}
+
+// The firmware has one brightness byte for all zones, so per-group brightness
+// is applied by scaling each zone's RGB with the hardware brightness at 100.
+// Zones not driven by us keep their original look (scaled by the original
+// brightness, so they don't get brighter).
+Lighting Compose(const Lighting &original, const Color *stick, const MsiClawRgbConfig &cfg)
 {
 	auto lighting = original;
+	const unsigned original_brightness = original[4];
 	lighting[0] = 0; // animation 0
 	lighting[1] = 1; // static, single frame
-	// Keep the user's speed and brightness, but a profile with the LEDs at 0%
-	// brightness would show nothing, so light it at full brightness instead.
-	if(lighting[4] == 0)
-		lighting[4] = 100;
-	for(size_t zone = 0; zone < 9; ++zone)
-		std::copy(color.begin(), color.end(), lighting.begin() + 5 + zone * 3);
+	lighting[4] = 100;
+	for(size_t zone = 0; zone < StickZones; ++zone)
+	{
+		if(stick)
+			PutZone(lighting, zone, *stick, cfg.stick_brightness);
+		else
+			PutZone(lighting, zone, ZoneColor(original, zone), original_brightness);
+	}
+	if(cfg.buttons_custom)
+		PutZone(lighting, ButtonZone, cfg.buttons_color, cfg.buttons_brightness);
+	else if(stick)
+		PutZone(lighting, ButtonZone, *stick, cfg.stick_brightness);
+	else
+		PutZone(lighting, ButtonZone, ZoneColor(original, ButtonZone), original_brightness);
 	return lighting;
 }
 }
 
-MsiClawRgb::MsiClawRgb(ChiakiLog *log) : log(log), worker(&MsiClawRgb::Run, this)
+MsiClawRgb::MsiClawRgb(ChiakiLog *log, const MsiClawRgbConfig &config)
+	: log(log), config(config), worker(&MsiClawRgb::Run, this)
 {
 }
 
@@ -229,20 +259,30 @@ void MsiClawRgb::Run()
 	CHIAKI_LOGI(log, "MSI Claw RGB: using profile slot %u", unsigned(page));
 	Lighting expected = original;
 	bool modified = false;
+	bool have_stick = false;
+	Color stick{};
+	// Custom button colour is applied right away, without waiting for a
+	// light-bar event from the console.
+	bool initial = config.buttons_custom;
 	auto next_update = steady_clock::now();
 	for(;;)
 	{
-		Color rgb;
 		{
 			std::unique_lock<std::mutex> lock(mutex);
-			changed.wait(lock, [this] { return stopping || pending; });
+			if(!initial)
+				changed.wait(lock, [this] { return stopping || pending; });
 			changed.wait_until(lock, next_update, [this] { return stopping; });
 			if(stopping)
 				break;
-			rgb = color;
+			if(pending && config.sync_sticks)
+			{
+				stick = color;
+				have_stick = true;
+			}
 			pending = false;
+			initial = false;
 		}
-		const auto desired = Solid(original, rgb);
+		const auto desired = Compose(original, have_stick ? &stick : nullptr, config);
 		if(desired == expected)
 			continue;
 		// Do not fight MSI Center M or overwrite a profile changed externally.

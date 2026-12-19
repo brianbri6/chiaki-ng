@@ -100,6 +100,10 @@ class SdeckHapticsWorker;
 		bool keyboard_controller_enabled;
 		bool mouse_touch_enabled;
 		bool msi_claw_rgb_enabled = false;
+		int msi_claw_stick_brightness = 100;
+		int msi_claw_buttons_mode = 0;
+		QString msi_claw_buttons_color;
+		int msi_claw_buttons_brightness = 100;
 		bool enable_dualsense;
 		bool auto_regist;
 		float haptic_override;
@@ -198,6 +202,7 @@ class StreamSession : public QObject
 		uint8_t led_color[3];
 #ifdef Q_OS_WIN
 		std::unique_ptr<MsiClawRgb> msi_claw_rgb;
+		void StartMsiClawRgb();
 #endif
 		uint8_t player_index;
 		QHash<int, Controller *> controllers;
@@ -238,6 +243,10 @@ class StreamSession : public QObject
 		bool keyboard_controller_enabled;
 		bool mouse_touch_enabled;
 		bool msi_claw_rgb_enabled = false;
+		int msi_claw_stick_brightness = 100;
+		int msi_claw_buttons_mode = 0;
+		QString msi_claw_buttons_color;
+		int msi_claw_buttons_brightness = 100;
 		bool dpad_regular;
 		bool dpad_regular_touch_switched;
 		uint dpad_touch_shortcut1;
@@ -344,6 +353,8 @@ class StreamSession : public QObject
 	public:
 		explicit StreamSession(const StreamSessionConnectInfo &connect_info, QObject *parent = nullptr);
 		~StreamSession();
+		// Restore the MSI Claw lighting now (no-op elsewhere). Safe to call twice.
+		void StopMsiClawRgb();
 
 		bool IsConnected()	{ return connected; }
 		bool IsConnecting()	{ return connect_timer.isValid(); }

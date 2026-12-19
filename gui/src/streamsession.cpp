@@ -5,6 +5,7 @@
 #include <controllermanager.h>
 #ifdef Q_OS_WIN
 #include "msiclawrgb.h"
+#include <QColor>
 #endif
 
 #include <chiaki/base64.h>
@@ -307,6 +308,10 @@ StreamSessionConnectInfo::StreamSessionConnectInfo(
 	this->keyboard_controller_enabled = keyboard_controller_enabled_setting;
 	this->mouse_touch_enabled = settings->GetMouseTouchEnabled();
 	this->msi_claw_rgb_enabled = settings->GetMsiClawRgbEnabled();
+	this->msi_claw_stick_brightness = settings->GetMsiClawStickBrightness();
+	this->msi_claw_buttons_mode = settings->GetMsiClawButtonsMode();
+	this->msi_claw_buttons_color = settings->GetMsiClawButtonsColor();
+	this->msi_claw_buttons_brightness = settings->GetMsiClawButtonsBrightness();
 	this->enable_keyboard = false;
 	this->enable_dualsense = true;
 	this->enable_idr_on_fec_failure = settings->GetIDROnFECFailureEnabled();
@@ -467,6 +472,10 @@ StreamSession::StreamSession(const StreamSessionConnectInfo &connect_info, QObje
 	audio_buffer_size = connect_info.audio_buffer_size;
 	mouse_touch_enabled = connect_info.mouse_touch_enabled;
 	msi_claw_rgb_enabled = connect_info.msi_claw_rgb_enabled;
+	msi_claw_stick_brightness = connect_info.msi_claw_stick_brightness;
+	msi_claw_buttons_mode = connect_info.msi_claw_buttons_mode;
+	msi_claw_buttons_color = connect_info.msi_claw_buttons_color;
+	msi_claw_buttons_brightness = connect_info.msi_claw_buttons_brightness;
 	keyboard_controller_enabled = connect_info.keyboard_controller_enabled;
 	host = connect_info.host;
 	QByteArray host_str = connect_info.host.toUtf8();
@@ -714,13 +723,40 @@ StreamSession::StreamSession(const StreamSessionConnectInfo &connect_info, QObje
 	});
 
 	StartAudioOutDrainThread();
+#ifdef Q_OS_WIN
+	// Custom ABXY colour shows from the start of the session.
+	if(msi_claw_buttons_mode == 1)
+		StartMsiClawRgb();
+#endif
 }
 
-StreamSession::~StreamSession()
+void StreamSession::StopMsiClawRgb()
 {
 #ifdef Q_OS_WIN
 	msi_claw_rgb.reset();
 #endif
+}
+
+#ifdef Q_OS_WIN
+void StreamSession::StartMsiClawRgb()
+{
+	if(msi_claw_rgb || (!msi_claw_rgb_enabled && msi_claw_buttons_mode != 1))
+		return;
+	MsiClawRgbConfig config;
+	config.sync_sticks = msi_claw_rgb_enabled;
+	config.stick_brightness = unsigned(std::clamp(msi_claw_stick_brightness, 0, 100));
+	config.buttons_custom = msi_claw_buttons_mode == 1;
+	const QColor color(msi_claw_buttons_color);
+	if(color.isValid())
+		config.buttons_color = {uint8_t(color.red()), uint8_t(color.green()), uint8_t(color.blue())};
+	config.buttons_brightness = unsigned(std::clamp(msi_claw_buttons_brightness, 0, 100));
+	msi_claw_rgb = std::make_unique<MsiClawRgb>(GetChiakiLog(), config);
+}
+#endif
+
+StreamSession::~StreamSession()
+{
+	StopMsiClawRgb();
 	mic_active.storeRelaxed(false);
 	StopAudioOutDrainThread();
 	if(audio_out)
@@ -2454,9 +2490,9 @@ void StreamSession::Event(ChiakiEvent *event)
 				// Experimental: opt in only on MSI Claw with a compatible HID profile.
 				if(msi_claw_rgb_enabled)
 				{
-					if(!msi_claw_rgb)
-						msi_claw_rgb = std::make_unique<MsiClawRgb>(GetChiakiLog());
-					msi_claw_rgb->SetColor(led_state);
+					StartMsiClawRgb();
+					if(msi_claw_rgb)
+						msi_claw_rgb->SetColor(led_state);
 				}
 #endif
 			});

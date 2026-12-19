@@ -81,6 +81,10 @@ class QmlSettings : public QObject
     Q_PROPERTY(QString psnAuthTokenExpiry READ psnAuthTokenExpiry WRITE setPsnAuthTokenExpiry NOTIFY psnAuthTokenExpiryChanged)
     Q_PROPERTY(QString psnAccountId READ psnAccountId WRITE setPsnAccountId NOTIFY psnAccountIdChanged)
     Q_PROPERTY(bool msiClawRgbEnabled READ msiClawRgbEnabled WRITE setMsiClawRgbEnabled NOTIFY msiClawRgbEnabledChanged)
+    Q_PROPERTY(int msiClawStickBrightness READ msiClawStickBrightness WRITE setMsiClawStickBrightness NOTIFY msiClawStickBrightnessChanged)
+    Q_PROPERTY(int msiClawButtonsMode READ msiClawButtonsMode WRITE setMsiClawButtonsMode NOTIFY msiClawButtonsModeChanged)
+    Q_PROPERTY(QString msiClawButtonsColor READ msiClawButtonsColor WRITE setMsiClawButtonsColor NOTIFY msiClawButtonsColorChanged)
+    Q_PROPERTY(int msiClawButtonsBrightness READ msiClawButtonsBrightness WRITE setMsiClawButtonsBrightness NOTIFY msiClawButtonsBrightnessChanged)
     Q_PROPERTY(bool mouseTouchEnabled READ mouseTouchEnabled WRITE setMouseTouchEnabled NOTIFY mouseTouchEnabledChanged)
     Q_PROPERTY(bool keyboardEnabled READ keyboardEnabled WRITE setKeyboardEnabled NOTIFY keyboardEnabledChanged)
     Q_PROPERTY(bool dpadTouchEnabled READ dpadTouchEnabled WRITE setDpadTouchEnabled NOTIFY dpadTouchEnabledChanged)
@@ -548,6 +552,14 @@ public:
     bool msiClawRgbEnabled() const;
     bool mouseTouchEnabled() const;
     void setMsiClawRgbEnabled(bool enabled);
+    int msiClawStickBrightness() const;
+    void setMsiClawStickBrightness(int value);
+    int msiClawButtonsMode() const;
+    void setMsiClawButtonsMode(int value);
+    QString msiClawButtonsColor() const;
+    void setMsiClawButtonsColor(const QString &value);
+    int msiClawButtonsBrightness() const;
+    void setMsiClawButtonsBrightness(int value);
     void setMouseTouchEnabled(bool enabled);
 
     bool keyboardEnabled() const;
@@ -684,6 +696,10 @@ signals:
     void psnAuthTokenExpiryChanged();
     void psnAccountIdChanged();
     void msiClawRgbEnabledChanged();
+    void msiClawStickBrightnessChanged();
+    void msiClawButtonsModeChanged();
+    void msiClawButtonsColorChanged();
+    void msiClawButtonsBrightnessChanged();
     void mouseTouchEnabledChanged();
     void keyboardEnabledChanged();
     void dpadTouchEnabledChanged();

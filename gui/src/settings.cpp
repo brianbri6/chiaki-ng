@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-AGPL-3.0-only-OpenSSL
 
+#include <algorithm>
 #include <settings.h>
 #include <SDL.h>
 #include <QFile>
@@ -994,6 +995,42 @@ bool Settings::GetMsiClawRgbEnabled() const
 void Settings::SetMsiClawRgbEnabled(bool enabled)
 {
 	settings.setValue("settings/msi_claw_rgb_enabled", enabled);
+}
+
+int Settings::GetMsiClawStickBrightness() const
+{
+	return std::clamp(settings.value("settings/msi_claw_stick_brightness", 100).toInt(), 0, 100);
+}
+void Settings::SetMsiClawStickBrightness(int brightness)
+{
+	settings.setValue("settings/msi_claw_stick_brightness", std::clamp(brightness, 0, 100));
+}
+
+int Settings::GetMsiClawButtonsMode() const
+{
+	return std::clamp(settings.value("settings/msi_claw_buttons_mode", 0).toInt(), 0, 1);
+}
+void Settings::SetMsiClawButtonsMode(int mode)
+{
+	settings.setValue("settings/msi_claw_buttons_mode", std::clamp(mode, 0, 1));
+}
+
+QString Settings::GetMsiClawButtonsColor() const
+{
+	return settings.value("settings/msi_claw_buttons_color", QStringLiteral("#ffffff")).toString();
+}
+void Settings::SetMsiClawButtonsColor(const QString &color)
+{
+	settings.setValue("settings/msi_claw_buttons_color", color);
+}
+
+int Settings::GetMsiClawButtonsBrightness() const
+{
+	return std::clamp(settings.value("settings/msi_claw_buttons_brightness", 100).toInt(), 0, 100);
+}
+void Settings::SetMsiClawButtonsBrightness(int brightness)
+{
+	settings.setValue("settings/msi_claw_buttons_brightness", std::clamp(brightness, 0, 100));
 }
 
 bool Settings::GetMouseTouchEnabled() const

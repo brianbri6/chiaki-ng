@@ -2782,7 +2782,7 @@ DialogView {
                             spacing: 10
                             Layout.alignment: Qt.AlignHCenter
                             Label {
-                                text: qsTr("MSI Claw RGB:")
+                                text: qsTr("MSI Claw Stick LEDs:")
                             }
                             C.CheckBox {
                                 id: clawRgb
@@ -2791,9 +2791,124 @@ DialogView {
                                 onClicked: Chiaki.settings.msiClawRgbEnabled = checked
                                 KeyNavigation.priority: KeyNavigation.BeforeItem
                                 KeyNavigation.up: posButtons
-                                KeyNavigation.down: rumbleHaptics
+                                KeyNavigation.down: clawStickBrightness
                                 KeyNavigation.left: clawRgb
                                 KeyNavigation.right: clawRgb
+                            }
+                        }
+                        RowLayout {
+                            visible: Qt.platform.os === "windows"
+                            spacing: 10
+                            Layout.alignment: Qt.AlignHCenter
+                            Label {
+                                text: qsTr("Stick LED Brightness:")
+                            }
+                            C.Slider {
+                                id: clawStickBrightness
+                                Layout.preferredWidth: 250
+                                enabled: clawRgb.checked
+                                from: 0
+                                to: 100
+                                stepSize: 5
+                                value: Chiaki.settings.msiClawStickBrightness
+                                onMoved: Chiaki.settings.msiClawStickBrightness = value
+                            }
+                            Label {
+                                text: qsTr("%1%").arg(clawStickBrightness.value)
+                            }
+                        }
+                        RowLayout {
+                            visible: Qt.platform.os === "windows"
+                            spacing: 10
+                            Layout.alignment: Qt.AlignHCenter
+                            Label {
+                                text: qsTr("MSI Claw Button LEDs (ABXY):")
+                            }
+                            C.ComboBox {
+                                id: clawButtonsMode
+                                Layout.preferredWidth: 300
+                                model: [qsTr("Same as stick LEDs"), qsTr("Custom colour")]
+                                currentIndex: Chiaki.settings.msiClawButtonsMode
+                                onActivated: (index) => Chiaki.settings.msiClawButtonsMode = index
+                            }
+                        }
+                        RowLayout {
+                            visible: Qt.platform.os === "windows" && clawButtonsMode.currentIndex === 1
+                            spacing: 10
+                            Layout.alignment: Qt.AlignHCenter
+                            Label {
+                                text: qsTr("Button Colour:")
+                            }
+                            Rectangle {
+                                width: 32
+                                height: 32
+                                radius: 4
+                                border.width: 1
+                                border.color: Material.foreground
+                                color: Chiaki.settings.msiClawButtonsColor
+                            }
+                            C.ComboBox {
+                                id: clawButtonsColor
+                                Layout.preferredWidth: 200
+                                property var presets: [
+                                    { name: qsTr("White"),   value: "#ffffff" },
+                                    { name: qsTr("Red"),     value: "#ff0000" },
+                                    { name: qsTr("Orange"),  value: "#ff6000" },
+                                    { name: qsTr("Yellow"),  value: "#ffd000" },
+                                    { name: qsTr("Green"),   value: "#00ff00" },
+                                    { name: qsTr("Cyan"),    value: "#00ffff" },
+                                    { name: qsTr("Blue"),    value: "#0000ff" },
+                                    { name: qsTr("Purple"),  value: "#8000ff" },
+                                    { name: qsTr("Magenta"), value: "#ff00ff" },
+                                    { name: qsTr("Pink"),    value: "#ff4080" }
+                                ]
+                                model: presets.map(p => p.name).concat([qsTr("Custom")])
+                                currentIndex: {
+                                    const current = String(Chiaki.settings.msiClawButtonsColor).toLowerCase();
+                                    const i = presets.findIndex(p => p.value === current);
+                                    return i >= 0 ? i : presets.length;
+                                }
+                                onActivated: (index) => {
+                                    if (index < presets.length)
+                                        Chiaki.settings.msiClawButtonsColor = presets[index].value;
+                                    else
+                                        clawColorDialog.open();
+                                }
+                            }
+                            C.Button {
+                                id: clawButtonsPick
+                                text: qsTr("Pick…")
+                                onClicked: clawColorDialog.open()
+                            }
+                            ColorDialog {
+                                id: clawColorDialog
+                                title: qsTr("MSI Claw Button Colour")
+                                selectedColor: Chiaki.settings.msiClawButtonsColor
+                                onAccepted: {
+                                    const c = selectedColor;
+                                    const hex = v => ("0" + Math.round(v * 255).toString(16)).slice(-2);
+                                    Chiaki.settings.msiClawButtonsColor = "#" + hex(c.r) + hex(c.g) + hex(c.b);
+                                }
+                            }
+                        }
+                        RowLayout {
+                            visible: Qt.platform.os === "windows" && clawButtonsMode.currentIndex === 1
+                            spacing: 10
+                            Layout.alignment: Qt.AlignHCenter
+                            Label {
+                                text: qsTr("Button LED Brightness:")
+                            }
+                            C.Slider {
+                                id: clawButtonsBrightness
+                                Layout.preferredWidth: 250
+                                from: 0
+                                to: 100
+                                stepSize: 5
+                                value: Chiaki.settings.msiClawButtonsBrightness
+                                onMoved: Chiaki.settings.msiClawButtonsBrightness = value
+                            }
+                            Label {
+                                text: qsTr("%1%").arg(clawButtonsBrightness.value)
                             }
                         }
                         RowLayout {

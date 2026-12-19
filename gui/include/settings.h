@@ -442,6 +442,14 @@ class Settings : public QObject
 
 		bool GetMsiClawRgbEnabled() const;
 		void SetMsiClawRgbEnabled(bool enabled);
+		int GetMsiClawStickBrightness() const;
+		void SetMsiClawStickBrightness(int brightness);
+		int GetMsiClawButtonsMode() const;
+		void SetMsiClawButtonsMode(int mode);
+		QString GetMsiClawButtonsColor() const;
+		void SetMsiClawButtonsColor(const QString &color);
+		int GetMsiClawButtonsBrightness() const;
+		void SetMsiClawButtonsBrightness(int brightness);
 		bool GetMouseTouchEnabled() const;
 		void SetMouseTouchEnabled(bool enabled);
 

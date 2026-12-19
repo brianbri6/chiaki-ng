@@ -809,6 +809,50 @@ void QmlSettings::setMsiClawRgbEnabled(bool enabled)
     emit msiClawRgbEnabledChanged();
 }
 
+int QmlSettings::msiClawStickBrightness() const
+{
+    return settings->GetMsiClawStickBrightness();
+}
+
+void QmlSettings::setMsiClawStickBrightness(int value)
+{
+    settings->SetMsiClawStickBrightness(value);
+    emit msiClawStickBrightnessChanged();
+}
+
+int QmlSettings::msiClawButtonsMode() const
+{
+    return settings->GetMsiClawButtonsMode();
+}
+
+void QmlSettings::setMsiClawButtonsMode(int value)
+{
+    settings->SetMsiClawButtonsMode(value);
+    emit msiClawButtonsModeChanged();
+}
+
+QString QmlSettings::msiClawButtonsColor() const
+{
+    return settings->GetMsiClawButtonsColor();
+}
+
+void QmlSettings::setMsiClawButtonsColor(const QString &value)
+{
+    settings->SetMsiClawButtonsColor(value);
+    emit msiClawButtonsColorChanged();
+}
+
+int QmlSettings::msiClawButtonsBrightness() const
+{
+    return settings->GetMsiClawButtonsBrightness();
+}
+
+void QmlSettings::setMsiClawButtonsBrightness(int value)
+{
+    settings->SetMsiClawButtonsBrightness(value);
+    emit msiClawButtonsBrightnessChanged();
+}
+
 bool QmlSettings::mouseTouchEnabled() const
 {
     return settings->GetMouseTouchEnabled();
@@ -1958,6 +2002,10 @@ void QmlSettings::refreshAllKeys()
     emit psnAuthTokenExpiryChanged();
     emit psnAccountIdChanged();
     emit msiClawRgbEnabledChanged();
+    emit msiClawStickBrightnessChanged();
+    emit msiClawButtonsModeChanged();
+    emit msiClawButtonsColorChanged();
+    emit msiClawButtonsBrightnessChanged();
     emit mouseTouchEnabledChanged();
     emit keyboardEnabledChanged();
     emit dpadTouchEnabledChanged();

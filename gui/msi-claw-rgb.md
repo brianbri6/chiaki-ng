@@ -18,6 +18,26 @@ mirror stops rather than overwriting an unexpected profile change.
 
 To disable, clear the checkbox before starting the next stream.
 
+## Settings (Settings > Controllers, Windows only)
+
+- **MSI Claw Stick LEDs**: sync both stick rings with the DualSense light bar.
+- **Stick LED Brightness**: 0-100% for the mirrored stick colour.
+- **MSI Claw Button LEDs (ABXY)**: *Same as stick LEDs*, or *Custom colour*.
+  A custom colour ignores the PS5 light bar and is shown from the start of the
+  stream, even if stick sync is off.
+- **Button Colour / Button LED Brightness**: preset or picked colour, 0-100%.
+
+Settings apply to the next stream. The original lighting is restored when the
+stream ends or chiaki-ng is closed (not if the process is killed or crashes).
+
+## LED layout
+
+Nine zones, in firmware order: 0-3 left stick ring, 4-7 right stick ring,
+8 ABXY cluster. The DualSense light bar is a single colour, so both rings show
+the same colour. The firmware has one brightness value for all zones; separate
+stick and button brightness is done by scaling each zone's RGB with the
+hardware brightness set to 100%.
+
 ## Implementation and limitations
 
 - The Windows config interface is found by VID 0x0DB0 and controller mode:

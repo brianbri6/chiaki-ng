@@ -547,6 +547,10 @@ void QmlBackend::teardownSession()
         QMetaObject::invokeMethod(frame_ctx, []() {}, Qt::BlockingQueuedConnection);
     }
 
+    // Put the MSI Claw lighting back synchronously: deleteLater may never run
+    // when the app is quitting, so the session destructor can't be relied on.
+    session->StopMsiClawRgb();
+
     // 3) Safe now: schedule the deferred delete and drop the member.
     session->deleteLater();
     session = nullptr;
