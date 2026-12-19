@@ -2788,7 +2788,7 @@ DialogView {
                                 id: clawRgb
                                 text: qsTr("Sync with DualSense light bar (experimental)")
                                 checked: Chiaki.settings.msiClawRgbEnabled
-                                onToggled: Chiaki.settings.msiClawRgbEnabled = checked
+                                onClicked: Chiaki.settings.msiClawRgbEnabled = checked
                                 KeyNavigation.priority: KeyNavigation.BeforeItem
                                 KeyNavigation.up: posButtons
                                 KeyNavigation.down: rumbleHaptics
